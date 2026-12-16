@@ -1,0 +1,1 @@
+<resources><overlayable name="TestText"><policy type="public"><item type="string" name="hello"/><item type="string" name="greet"/></policy></overlayable></resources>

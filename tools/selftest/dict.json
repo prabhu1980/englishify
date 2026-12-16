@@ -1,0 +1,5 @@
+{"package":"com.test.zh","strings":[
+{"name":"hello","type":"string","zh":"你好世界","en":"Hello world","overlayable":"TestText"},
+{"name":"greet","type":"string","zh":"欢迎 %1$s，您有 %2$d 条消息","en":"Welcome %1$s, you have %2$d messages","overlayable":"TestText"},
+{"name":"days[0]","type":"array","zh":"星期一","en":"Monday","overlayable":null},
+{"name":"days[1]","type":"array","zh":"星期二","en":"Tuesday","overlayable":null}]}
