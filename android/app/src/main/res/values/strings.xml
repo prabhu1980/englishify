@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">English Layer</string>
-    <string name="a11y_label">English Layer screen translation</string>
-    <string name="a11y_desc">Finds Chinese text on screen and covers it with an English translation made on your phone. Nothing is sent online.</string>
+    <string name="app_name">Englishify</string>
+    <string name="a11y_label">Englishify screen translation</string>
+    <string name="a11y_desc">Finds Chinese on screen, including text inside pictures, and covers it with English translated on your phone. Nothing is sent online.</string>
 </resources>

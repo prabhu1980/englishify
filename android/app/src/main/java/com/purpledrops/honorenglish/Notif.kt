@@ -13,7 +13,7 @@ object Notif {
 
     fun createChannel(c: Context) {
         val ch = NotificationChannel(CH, "Running quietly", NotificationManager.IMPORTANCE_MIN).apply {
-            description = "Keeps English on in the background. You can hide this in Android settings."
+            description = "Keeps Englishify running. Silent. You can hide it and Englishify keeps working."
             setShowBadge(false)
             setSound(null, null)
             enableVibration(false)
@@ -25,7 +25,7 @@ object Notif {
         val pi = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(c, CH)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("English is on")
+            .setContentTitle("Englishify is on")
             .setContentText(line)
             .setContentIntent(pi)
             .setOngoing(true)

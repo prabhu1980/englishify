@@ -61,3 +61,22 @@ Re-signing changes an app's signature. Android only installs that over a system 
 | Real-window screenshots on the phone | Not run | No phone or emulator screen available from the box |
 | Overlay alignment and speech on the Honor phone | Not run | Needs the real phone |
 | Self-signed overlay accepted by this ROM | Not run | Built and verified offline only; needs the phone |
+
+
+## v2.0.0 verification record
+
+| Check | Result | Evidence |
+|---|---|---|
+| Release build compiles (assembleRelease, Android 16 SDK) | Passed | No compiler errors or warnings |
+| App name shown on the phone | Passed | `aapt2 dump badging`: application-label 'Englishify'; package id unchanged |
+| Installs over v1 | Passed (signature) | Same signing certificate as v1.0.0 (SHA-256 5fa003b0…8d74) |
+| Shizuku registration in the APK | Passed | Final manifest has `moe.shizuku.manager.permission.API_V23`, `moe.shizuku.client.V3_SUPPORT=true`, `rikka.shizuku.ShizukuProvider` (authority com.purpledrops.honorenglish.shizuku) and a `queries` entry for Shizuku |
+| Asks Shizuku on first launch | Passed (code review) | Sticky binder listener calls `Shizuku.requestPermission` once; "Enable Shizuku power" button calls it again |
+| Englishify appears in Shizuku's list and can be allowed | Not run | Needs the real phone with Shizuku running |
+| Works without Shizuku | Passed (code review) | Screen layer, OCR and speech never call Shizuku; Shizuku-only toggles are disabled with an explanation |
+| Screenshot permission for OCR | Passed | Accessibility config has `canTakeScreenshot=true` |
+| OCR accuracy, label placement, battery | Not run | Needs the real phone |
+| Activity log screen: empty, loading, filtered, clear + undo states | Passed (by design) | Built into the screen; not seen on a device |
+| Text contrast 4.5:1 | Passed (calculated) | Same colours as v1 (5.4:1 to 18:1); status pills pair an icon with words |
+| Real-window screenshots | Not run | No phone or emulator screen available from the box |
+
