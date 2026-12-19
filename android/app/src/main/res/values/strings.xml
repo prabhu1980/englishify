@@ -1,5 +1,5 @@
 <resources>
     <string name="app_name">Englishify</string>
     <string name="a11y_label">Englishify screen translation</string>
-    <string name="a11y_desc">Finds Chinese on screen, including text inside pictures, and covers it with English translated on your phone. Nothing is sent online.</string>
+    <string name="a11y_desc">Covers leftover Chinese on screen with English made on your phone. App icons are left alone. Nothing is sent online.</string>
 </resources>

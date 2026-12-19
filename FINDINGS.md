@@ -80,3 +80,13 @@ Re-signing changes an app's signature. Android only installs that over a system 
 | Text contrast 4.5:1 | Passed (calculated) | Same colours as v1 (5.4:1 to 18:1); status pills pair an icon with words |
 | Real-window screenshots | Not run | No phone or emulator screen available from the box |
 
+## v2.1.0 verification record
+
+| Check | Result | Evidence |
+|---|---|---|
+| Icon / launcher exclusion | Passed (unit tests) | `IconGuardTest`: Instagram English icon, 小游戏 BubbleTextView, OCR `返回` on an icon glyph, and real 小游戏 icon OCR are all dropped |
+| Real Chinese UI still coverable | Passed (unit tests) | YOYO-style chips, Settings titles, banners and subtitles stay eligible |
+| Overlay background and contrast | Passed (unit tests) | `OverlayPaintTest`: perimeter sampling, dark/light contrast, theme fallback is not `#000000` |
+| Debug build and unit tests | Passed | `./gradlew test assembleDebug` succeeded; 13 unit tests, 0 failures |
+| Live Honor Magic6 re-check | Not run | Needs the real phone |
+
