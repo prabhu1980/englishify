@@ -80,3 +80,19 @@ Re-signing changes an app's signature. Android only installs that over a system 
 | Text contrast 4.5:1 | Passed (calculated) | Same colours as v1 (5.4:1 to 18:1); status pills pair an icon with words |
 | Real-window screenshots | Not run | No phone or emulator screen available from the box |
 
+## Android 11 (API 30) experimental build
+
+Checked against the Android 11 SDK stubs and the current Englishify source on 21 Dec 2026. Screen mode is feasible on Android 11. The standard flavor stays `minSdk 31`.
+
+| Check | Result | Notes |
+|---|---|---|
+| Accessibility screenshot OCR | Available on API 30 | `takeScreenshot` and `canTakeScreenshot` were added in Android 11. Window-only capture still needs API 34, so Android 11 uses the full-screen path already used on Android 12–13 |
+| Overlay window APIs | Available on API 30 | `TYPE_ACCESSIBILITY_OVERLAY`, cutout mode `ALWAYS`, and `setFitInsetsTypes` exist on Android 11 |
+| ML Kit translate / Chinese OCR | Compatible | Both libraries require API 23+ |
+| Android 12 notification API | Guarded | `Notification.Builder.setForegroundServiceBehavior` is API 31+. Android 11 skips it and still shows the quiet foreground notice |
+| Per-app language | Not available | `cmd locale set-app-locales` arrived in Android 13. Screen cover remains the fallback |
+| Standard release APK | Passed | `assembleStandardRelease`: `minSdk 31`, `versionName 2.0.0`, label Englishify |
+| Experimental Android 11 release APK | Passed | `assembleAndroid11ExperimentalRelease`: `minSdk 30`, `versionName 2.0.0-android11`, label Englishify |
+| Unit tests | Passed | 7 tests, 0 failures on both `standardDebug` and `android11ExperimentalDebug` |
+| Real MIUI 12.5 phone | Not run | Needs a device check for accessibility, OCR, speech, and background limits |
+

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
@@ -36,7 +37,7 @@ class EnglishService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        startForeground(Notif.ID, Notif.build(this, "Working quietly in the background."), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        startQuietForeground()
         h = Handler(HandlerThread("english", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }.looper)
         ContextCompat.registerReceiver(this, pkgRx, IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REPLACED); addDataScheme("package")
@@ -45,6 +46,17 @@ class EnglishService : Service() {
             Setup.enableA11y(this)
             if (!Tr.ready && Prefs(this).preTranslate) Tr.download { _, _ -> }
             fill(); kick()
+        }
+    }
+
+    private fun startQuietForeground() {
+        val notification = Notif.build(this, "Working quietly in the background.")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            startForeground(Notif.ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(Notif.ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MANIFEST)
+        } else {
+            startForeground(Notif.ID, notification)
         }
     }
 

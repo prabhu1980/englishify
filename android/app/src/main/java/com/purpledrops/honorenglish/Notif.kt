@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 
 object Notif {
     const val CH = "quiet"
@@ -32,7 +33,12 @@ object Notif {
             .setShowWhen(false)
             .setCategory(Notification.CATEGORY_SERVICE)
             .setVisibility(Notification.VISIBILITY_SECRET)
-            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_DEFERRED)
+            .apply {
+                // Android 12+ can defer the quiet foreground notice. Android 11 has no such API.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_DEFERRED)
+                }
+            }
             .build()
     }
 
