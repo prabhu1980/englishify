@@ -15,6 +15,19 @@ android {
         versionName = "2.0.0"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
+    flavorDimensions += "platform"
+    productFlavors {
+        create("standard") {
+            dimension = "platform"
+            isDefault = true
+            minSdk = 31
+        }
+        create("android11Experimental") {
+            dimension = "platform"
+            minSdk = 30
+            versionNameSuffix = "-android11"
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -43,4 +56,5 @@ dependencies {
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
     implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
+    testImplementation("junit:junit:4.13.2")
 }

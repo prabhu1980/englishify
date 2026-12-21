@@ -64,9 +64,33 @@ Get **`Englishify-v2.0.0.apk`** from the [Releases](https://github.com/prabhu198
 
 ## Requirements
 
-- Android **12 or newer**
+- Android **12 or newer** for the standard APK
 - **arm64** phone
 - Optional: **Shizuku** (started through Wireless debugging, or from a PC with adb, Developer options on) for the real language switch. Not needed for the on-screen cover, OCR and spoken English.
+
+### Experimental Android 11 build
+
+MIUI 12.5 phones run Android 11 (API 30). Screen mode can run there: the on-screen cover, picture/video OCR, offline translation and spoken English all use APIs that exist on Android 11. The standard release stays on Android 12+ so that APK is unchanged.
+
+Build the experimental APK with:
+
+```
+cd android && ./gradlew assembleAndroid11ExperimentalRelease
+```
+
+The standard Android 12+ APK is still:
+
+```
+cd android && ./gradlew assembleStandardRelease
+```
+
+Android 11 limitations to expect:
+
+- **Screen mode is the supported path.** Turn on Englishify screen translation in Accessibility, download the offline translator, then use the live English cover.
+- **Per-app language switching needs Android 13.** On Android 11, Full power cannot ask each app to use its own English text. Leftover Chinese is covered on screen instead.
+- **Picture OCR reads the whole screen** on Android 11, the same as Android 12–13. Window-only capture needs Android 14.
+- **Not yet verified on a real MIUI 12.5 phone.** Xiaomi battery / auto-start settings still need to allow Englishify to run in the background.
+- Shizuku can still be started on Android 11 through Wireless debugging, but the real per-app language switch remains unavailable until Android 13.
 
 ## Install & setup (once)
 
@@ -150,7 +174,7 @@ Filter by *Changes*, *On screen* or *Problems*. The bin icon clears it (Undo is 
 
 | Path | What it is |
 |---|---|
-| `android/` | Full Kotlin source (Gradle). Build: `cd android && ./gradlew assembleRelease` |
+| `android/` | Full Kotlin source (Gradle). Standard build: `cd android && ./gradlew assembleStandardRelease`. Experimental Android 11 build: `./gradlew assembleAndroid11ExperimentalRelease` |
 | `assets/banner.png` | The banner shown at the top of this page |
 | `tools/he_tool.py` | Computer helper for steps 2 and 3 (overlay builder, app rebuilder, restore) |
 | `tools/setup_tools.sh` | Downloads apktool for the helper |
