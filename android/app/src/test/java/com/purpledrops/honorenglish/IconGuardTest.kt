@@ -118,5 +118,17 @@ class IconGuardTest {
         assertFalse(IconGuard.keepOcr(OcrHit("Hello", Box(10, 10, 200, 40), 0.9f), false, emptyList()))
     }
 
+    @Test
+    fun imageBannerDoesNotCreateAnOcrExclusion() {
+        val banner = NodeHint("android.widget.ImageView", null, null, "sample:id/banner",
+            false, 0, Box(16, 300, 1030, 720), "example.help")
+        val hit = OcrHit("操作帮助", Box(64, 380, 430, 435), 0.95f)
+        assertFalse(IconGuard.isIconNode(banner))
+        assertTrue(IconGuard.keepOcr(hit, false, listOf(banner).filter(IconGuard::isIconNode).map { it.bounds }))
+        val icon = banner.copy(pkg = honorLauncher, viewId = null, bounds = instagramIcon)
+        assertTrue(IconGuard.isIconNode(icon))
+        assertFalse(IconGuard.keepOcr(hit.copy(box = instagramIcon.inset(12)), true, listOf(icon.bounds)))
+    }
+
     private fun Box.inset(p: Int) = Box(left + p, top + p, right - p, bottom - p)
 }

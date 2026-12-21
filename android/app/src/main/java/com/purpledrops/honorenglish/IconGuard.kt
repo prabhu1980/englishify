@@ -79,7 +79,7 @@ object IconGuard {
 
     fun isIconClass(className: String): Boolean {
         val c = className.lowercase()
-        return c.contains("imageview") || c.contains("imagebutton") ||
+        return c.contains("imagebutton") ||
             c.contains("bubbletextview") || c.contains("appicon") ||
             c.contains("shortcuticon") || c.contains("iconview") ||
             c.contains("launchericon") || c.contains("foldericon")
@@ -96,6 +96,8 @@ object IconGuard {
         val id = n.viewId.orEmpty().lowercase()
         if (id.contains("icon") && !id.contains("text") && !id.contains("label") && !id.contains("title")) return true
         val launcher = isLauncherPackage(n.pkg)
+        // Generic ImageViews also contain artwork and banners that should remain OCR-eligible.
+        // Known launcher image nodes get the same geometry check as other launcher glyphs.
         if (launcher && looksLikeIconBox(n.bounds) && (n.clickable || n.childCount == 0)) return true
         if (launcher && n.className.contains("Text", ignoreCase = true) && looksLikeIconBox(n.bounds)) return true
         return false

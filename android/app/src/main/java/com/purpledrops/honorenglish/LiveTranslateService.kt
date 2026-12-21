@@ -22,6 +22,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.FrameLayout
 import android.widget.TextView
+import android.text.StaticLayout
+import android.text.TextPaint
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
@@ -46,9 +48,6 @@ class LiveTranslateService : AccessibilityService() {
     private var overlay: FrameLayout? = null
     private val pool = ArrayList<TextView>()
     @Volatile private var pending = false
-    private var speaker: Speaker? = null
-    private val spoken = LinkedHashSet<String>()
-    private var speakJob: Runnable? = null
 
     // Main-thread state
     private var textItems: List<Item> = emptyList()
@@ -72,9 +71,7 @@ class LiveTranslateService : AccessibilityService() {
                 AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
         }
         addOverlay()
-        speaker = Speaker(this)
         instance = this
-        EnglishService.start(this)
         schedule(0)
         scheduleOcr(1500, reset = true)
     }
@@ -150,7 +147,6 @@ class LiveTranslateService : AccessibilityService() {
         }
         for (l in out) if (Tr.cached(l.text) == null) Tr.translateAsync(l.text) { if (it != null) schedule(10) }
         out.map { it.pkg }.distinct().forEach { LogStore.noteThrottled(this, it, LogStore.SCREEN, "Covered Chinese text on screen with English") }
-        maybeSpeak(out)
     }
 
     private fun walk(n: AccessibilityNodeInfo, out: MutableList<Lbl>, icons: MutableList<Box>, pkg: String, depth: Int) {
@@ -276,8 +272,43 @@ class LiveTranslateService : AccessibilityService() {
         }
     }
 
+    private fun fittedLabelSize(view: TextView, text: String, rect: Rect): Int? {
+        val metrics = resources.displayMetrics
+        val width = rect.width() - view.compoundPaddingLeft - view.compoundPaddingRight
+        val height = rect.height() - view.compoundPaddingTop - view.compoundPaddingBottom
+        val minPx = kotlin.math.ceil(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 10f, metrics)).toInt()
+        val maxSp = (rect.height() / metrics.density * 0.58f).coerceIn(10f, 18f)
+        val maxPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, maxSp, metrics).toInt().coerceAtLeast(minPx)
+        val paint = TextPaint(view.paint)
+        return OverlayLabelFit.largest(minPx, maxPx, width, height) { px ->
+            paint.textSize = px.toFloat()
+            val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+                .setIncludePad(view.includeFontPadding)
+                .setBreakStrategy(view.breakStrategy)
+                .setHyphenationFrequency(view.hyphenationFrequency)
+                .build()
+            layout.height <= height && (0 until layout.lineCount).all { layout.getLineWidth(it) <= width }
+        }
+    }
+
+    fun refreshFromSettings() {
+        main.post {
+            textItems = emptyList()
+            ocrItems = emptyList()
+            renderAll()
+            if (prefs.liveLayer) {
+                schedule(0)
+                scheduleOcr(900, reset = true)
+            }
+        }
+    }
+
     private fun renderAll() {
         val f = overlay ?: return
+        if (!prefs.liveLayer) {
+            pool.forEach { it.visibility = View.GONE }
+            return
+        }
         val items = textItems + ocrItems
         val loc = IntArray(2); f.getLocationOnScreen(loc)
         val fallback = OverlayPaint.themeFallback(night())
@@ -285,14 +316,19 @@ class LiveTranslateService : AccessibilityService() {
         while (pool.size < items.size) pool += makeLabel().also { f.addView(it) }
         items.forEachIndexed { i, it ->
             val tv = pool[i]
+            val en = Tr.cached(it.zh)
+            val px = en?.takeIf { it.isNotBlank() }?.let { text -> fittedLabelSize(tv, text, it.rect) }
+            if (en == null || px == null) {
+                tv.visibility = View.GONE // Keep the source visible rather than cover it with clipped text.
+                return@forEachIndexed
+            }
             val bgc = if (it.bg != 0) it.bg else fallback.background
             val fgc = if (it.fg != 0) it.fg else fallback.foreground
             val radius = (it.rect.height() * 0.22f).coerceIn(4 * d, 10 * d)
             (tv.background as GradientDrawable).apply { setColor(bgc); cornerRadius = radius }
             tv.setTextColor(fgc)
-            tv.text = Tr.cached(it.zh) ?: "…"
-            val sp = (it.rect.height() / d * 0.58f).coerceIn(10f, 18f)
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+            tv.text = en
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, px.toFloat())
             val lp = tv.layoutParams as FrameLayout.LayoutParams
             lp.width = it.rect.width(); lp.height = it.rect.height()
             lp.leftMargin = it.rect.left - loc[0]; lp.topMargin = it.rect.top - loc[1]
@@ -302,33 +338,12 @@ class LiveTranslateService : AccessibilityService() {
         for (i in items.size until pool.size) pool[i].visibility = View.GONE
     }
 
-    /** Reads new assistant answers (or all new text, if chosen) aloud in English, once each. */
-    private fun maybeSpeak(labels: List<Lbl>) {
-        val all = prefs.speakAll
-        if (!all && !prefs.speakAssistant) return
-        val fresh = labels.filter { l -> Tr.cached(l.text) != null && (all || Assistants.isAssistant(l.pkg)) && l.text !in spoken }
-            .sortedBy { it.rect.top }
-        if (fresh.isEmpty()) return
-        val text = fresh.joinToString(". ") { Tr.cached(it.text)!! }
-        main.post {
-            speakJob?.let { main.removeCallbacks(it) }
-            val job = Runnable {
-                fresh.forEach { spoken += it.text }
-                while (spoken.size > 400) spoken.remove(spoken.first())
-                speaker?.speak(text, prefs.quietAssistant)
-            }
-            speakJob = job
-            main.postDelayed(job, 900)
-        }
-    }
-
     override fun onInterrupt() {}
 
     override fun onDestroy() {
         instance = null
         main.removeCallbacks(ocrRun)
         try { overlay?.let { wm?.removeView(it) } } catch (_: Exception) {}
-        speaker?.shutdown()
         try { recognizer.close() } catch (_: Exception) {}
         super.onDestroy()
     }

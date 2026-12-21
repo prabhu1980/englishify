@@ -8,18 +8,16 @@ android {
     namespace = "com.purpledrops.honorenglish"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.purpledrops.honorenglish"
-        minSdk = 31
+        applicationId = "com.purpledrops.honorenglish.android11"
+        minSdk = 30
         targetSdk = 36
         versionCode = 3
-        versionName = "2.1.0"
-        ndk { abiFilters += listOf("arm64-v8a") }
+        versionName = "2.1.0-android11-exp1"
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Same signing key as v1.0.0, so v2 installs over v1 without uninstalling.
-            signingConfig = signingConfigs.getByName("debug")
         }
     }
     buildFeatures { compose = true }
@@ -39,10 +37,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
-    implementation("dev.rikka.shizuku:api:13.1.5")
-    implementation("dev.rikka.shizuku:provider:13.1.5")
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
-    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
     testImplementation("junit:junit:4.13.2")
 }
