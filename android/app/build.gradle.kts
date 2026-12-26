@@ -11,8 +11,8 @@ android {
         applicationId = "com.purpledrops.honorenglish"
         minSdk = 31
         targetSdk = 36
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 3
+        versionName = "2.1.0"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     buildTypes {
@@ -29,6 +29,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     lint { abortOnError = false; checkReleaseBuilds = false }
+    testOptions { unitTests.isReturnDefaultValues = true }
 }
 
 dependencies {
@@ -43,4 +44,5 @@ dependencies {
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
     implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
+    testImplementation("junit:junit:4.13.2")
 }

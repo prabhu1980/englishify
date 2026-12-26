@@ -31,11 +31,13 @@ import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
  *  - Text layer: finds Chinese in every window's text and covers it with a solid English label.
  *  - Picture layer: reads Chinese drawn inside pictures, graphics and video subtitles with
  *    on-device OCR (ML Kit) and covers it the same way.
+ * App icons and launcher glyphs are never covered. Overlay fills sample the real surface
+ * colour from the latest screenshot when one is available.
  * New text is hidden at once ("…") and filled in when translated.
  */
 class LiveTranslateService : AccessibilityService() {
     data class Lbl(val rect: Rect, val text: String, val pkg: String)
-    private data class Item(val rect: Rect, val zh: String)
+    private data class Item(val rect: Rect, val zh: String, val bg: Int = 0, val fg: Int = 0)
 
     private val main = Handler(Looper.getMainLooper())
     private lateinit var bg: Handler
@@ -51,6 +53,8 @@ class LiveTranslateService : AccessibilityService() {
     // Main-thread state
     private var textItems: List<Item> = emptyList()
     private var ocrItems: List<Item> = emptyList()
+    private var iconBoxes: List<Box> = emptyList()
+    private var launcherOnScreen = false
 
     // Picture layer
     private val recognizer by lazy { TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build()) }
@@ -121,32 +125,56 @@ class LiveTranslateService : AccessibilityService() {
     private fun scan() {
         if (!prefs.liveLayer) return
         val out = ArrayList<Lbl>()
+        val icons = ArrayList<Box>()
+        var launcher = false
         val ws = try { windows } catch (_: Exception) { emptyList<AccessibilityWindowInfo>() }
         for (w in ws) {
             if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
             val r = try { w.root } catch (_: Exception) { null } ?: continue
-            walk(r, out, r.packageName?.toString().orEmpty(), 0)
+            val pkg = r.packageName?.toString().orEmpty()
+            if (IconGuard.isLauncherPackage(pkg)) launcher = true
+            walk(r, out, icons, pkg, 0)
         }
-        if (ws.isEmpty()) rootInActiveWindow?.let { walk(it, out, it.packageName?.toString().orEmpty(), 0) }
+        if (ws.isEmpty()) rootInActiveWindow?.let {
+            val pkg = it.packageName?.toString().orEmpty()
+            if (IconGuard.isLauncherPackage(pkg)) launcher = true
+            walk(it, out, icons, pkg, 0)
+        }
 
         val items = out.map { Item(it.rect, it.text) }
-        main.post { textItems = items; renderAll() }
+        main.post {
+            textItems = items
+            iconBoxes = icons
+            launcherOnScreen = launcher
+            renderAll()
+        }
         for (l in out) if (Tr.cached(l.text) == null) Tr.translateAsync(l.text) { if (it != null) schedule(10) }
         out.map { it.pkg }.distinct().forEach { LogStore.noteThrottled(this, it, LogStore.SCREEN, "Covered Chinese text on screen with English") }
         maybeSpeak(out)
     }
 
-    private fun walk(n: AccessibilityNodeInfo, out: MutableList<Lbl>, pkg: String, depth: Int) {
+    private fun walk(n: AccessibilityNodeInfo, out: MutableList<Lbl>, icons: MutableList<Box>, pkg: String, depth: Int) {
         if (depth > 80 || !n.isVisibleToUser) return
         if (pkg == packageName) return
-        val t = n.text ?: if (n.childCount == 0 && n.className?.contains("Text") == true) n.contentDescription else null
-        if (t != null && !n.isPassword && !(n.isEditable && n.isFocused) && Tr.hasHan(t)) {
-            val r = Rect(); n.getBoundsInScreen(r)
-            if (r.width() > 3 && r.height() > 3) out += Lbl(r, t.toString(), pkg)
-        }
+        val r = Rect(); n.getBoundsInScreen(r)
+        val hint = NodeHint(
+            className = n.className?.toString().orEmpty(),
+            text = n.text?.toString(),
+            contentDescription = n.contentDescription?.toString(),
+            viewId = n.viewIdResourceName,
+            clickable = n.isClickable,
+            childCount = n.childCount,
+            bounds = Box(r.left, r.top, r.right, r.bottom),
+            pkg = pkg,
+            password = n.isPassword,
+            editableFocused = n.isEditable && n.isFocused,
+        )
+        if (IconGuard.isIconNode(hint) && r.width() > 3 && r.height() > 3) icons += hint.bounds
+        val cover = IconGuard.coverText(hint)
+        if (cover != null) out += Lbl(Rect(r), cover, pkg)
         for (i in 0 until n.childCount) {
             val ch = try { n.getChild(i) } catch (_: Exception) { null } ?: continue
-            walk(ch, out, pkg, depth + 1)
+            walk(ch, out, icons, pkg, depth + 1)
         }
     }
 
@@ -190,17 +218,23 @@ class LiveTranslateService : AccessibilityService() {
                 hb.close(); w
             } catch (_: Throwable) { null }
             if (bmp == null) { ocrBusy = false; return }
+            val grid = BitmapGrid(bmp)
             recognizer.process(InputImage.fromBitmap(bmp, 0))
                 .addOnSuccessListener { text ->
                     val found = ArrayList<Item>()
+                    val launcher = launcherOnScreen || IconGuard.isLauncherPackage(pkg)
+                    val icons = iconBoxes
+                    val minSide = minOf(bmp.width, bmp.height)
                     for (block in text.textBlocks) for (line in block.lines) {
                         val box = line.boundingBox ?: continue
-                        if (!Tr.hasHan(line.text)) continue
                         val rect = Rect(box.left + dx, box.top + dy, box.right + dx, box.bottom + dy)
+                        val hit = OcrHit(line.text, Box(rect.left, rect.top, rect.right, rect.bottom), line.confidence)
+                        if (!IconGuard.keepOcr(hit, launcher, icons, minSide)) continue
                         if (textItems.any { overlapMostly(it.rect, rect) }) continue // already covered by the text layer
-                        found += Item(rect, line.text)
+                        found += styled(rect, line.text, grid, dx, dy)
                     }
                     ocrItems = if (exact) found else (ocrItems.filter { old -> found.none { Rect.intersects(it.rect, old.rect) } } + found).takeLast(120)
+                    textItems = textItems.map { styled(it.rect, it.zh, grid, dx, dy) }
                     renderAll()
                     for (it in found) if (Tr.cached(it.zh) == null) Tr.translateAsync(it.zh) { en -> if (en != null) main.post { renderAll() } }
                     if (found.isNotEmpty() && pkg.isNotEmpty())
@@ -209,6 +243,15 @@ class LiveTranslateService : AccessibilityService() {
                 .addOnCompleteListener { bmp.recycle(); ocrBusy = false }
         }
         override fun onFailure(errorCode: Int) { ocrBusy = false } // e.g. protected (secure) screens
+    }
+
+    private fun styled(rect: Rect, zh: String, grid: PixelGrid, dx: Int, dy: Int): Item {
+        val local = Box(rect.left - dx, rect.top - dy, rect.right - dx, rect.bottom - dy)
+        val sampled = OverlayPaint.sampleBackground(grid, local)
+        return if (sampled == null) Item(rect, zh) else {
+            val style = OverlayPaint.styleFor(sampled)
+            Item(rect, zh, style.background, style.foreground)
+        }
     }
 
     private fun overlapMostly(a: Rect, b: Rect): Boolean {
@@ -224,11 +267,10 @@ class LiveTranslateService : AccessibilityService() {
     private fun makeLabel(): TextView {
         val d = resources.displayMetrics.density
         return TextView(this).apply {
-            background = GradientDrawable().apply { cornerRadius = 4 * d }
-            setPadding((3 * d).toInt(), 0, (3 * d).toInt(), 0)
+            background = GradientDrawable().apply { cornerRadius = 6 * d }
+            setPadding((4 * d).toInt(), 0, (4 * d).toInt(), 0)
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
             includeFontPadding = false
-            setAutoSizeTextTypeUniformWithConfiguration(6, 18, 1, TypedValue.COMPLEX_UNIT_SP)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             layoutParams = FrameLayout.LayoutParams(1, 1)
         }
@@ -238,15 +280,19 @@ class LiveTranslateService : AccessibilityService() {
         val f = overlay ?: return
         val items = textItems + ocrItems
         val loc = IntArray(2); f.getLocationOnScreen(loc)
-        val dark = night()
-        val bgc = if (dark) 0xFF1F1F23.toInt() else 0xFFFFFFFF.toInt()
-        val fgc = if (dark) 0xFFF2F2F5.toInt() else 0xFF15161A.toInt()
+        val fallback = OverlayPaint.themeFallback(night())
+        val d = resources.displayMetrics.density
         while (pool.size < items.size) pool += makeLabel().also { f.addView(it) }
         items.forEachIndexed { i, it ->
             val tv = pool[i]
-            (tv.background as GradientDrawable).setColor(bgc)
+            val bgc = if (it.bg != 0) it.bg else fallback.background
+            val fgc = if (it.fg != 0) it.fg else fallback.foreground
+            val radius = (it.rect.height() * 0.22f).coerceIn(4 * d, 10 * d)
+            (tv.background as GradientDrawable).apply { setColor(bgc); cornerRadius = radius }
             tv.setTextColor(fgc)
             tv.text = Tr.cached(it.zh) ?: "…"
+            val maxSp = (it.rect.height() / d * 0.62f).coerceIn(10f, 18f).toInt().coerceAtLeast(10)
+            tv.setAutoSizeTextTypeUniformWithConfiguration(6, maxSp, 1, TypedValue.COMPLEX_UNIT_SP)
             val lp = tv.layoutParams as FrameLayout.LayoutParams
             lp.width = it.rect.width(); lp.height = it.rect.height()
             lp.leftMargin = it.rect.left - loc[0]; lp.topMargin = it.rect.top - loc[1]
@@ -288,4 +334,10 @@ class LiveTranslateService : AccessibilityService() {
     }
 
     companion object { @Volatile var instance: LiveTranslateService? = null }
+}
+
+private class BitmapGrid(private val bmp: Bitmap) : PixelGrid {
+    override val width: Int get() = bmp.width
+    override val height: Int get() = bmp.height
+    override fun argb(x: Int, y: Int): Int = bmp.getPixel(x, y)
 }

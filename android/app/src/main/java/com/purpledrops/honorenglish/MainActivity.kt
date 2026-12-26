@@ -43,12 +43,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
@@ -190,7 +190,6 @@ fun HomeScreen(tick: State<Int>, openApps: () -> Unit, openLog: () -> Unit, open
     LaunchedEffect(tick.value) {
         while (true) { h = withContext(Dispatchers.IO) { readHealth(c) }; delay(1500) }
     }
-    val bar = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     fun makeEnglish() {
         busy = true
@@ -214,12 +213,10 @@ fun HomeScreen(tick: State<Int>, openApps: () -> Unit, openLog: () -> Unit, open
     }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
+            TopAppBar(
                 title = { Text("Englishify", fontWeight = FontWeight.SemiBold) },
-                scrollBehavior = bar,
-                colors = TopAppBarDefaults.largeTopAppBarColors(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                     scrolledContainerColor = MaterialTheme.colorScheme.background
                 )
@@ -231,7 +228,7 @@ fun HomeScreen(tick: State<Int>, openApps: () -> Unit, openLog: () -> Unit, open
                 Button(
                     onClick = { makeEnglish() }, enabled = !busy,
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 56.dp),
+                        .padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 56.dp),
                     shape = RoundedCornerShape(18.dp)
                 ) {
                     if (busy) {
@@ -243,19 +240,22 @@ fun HomeScreen(tick: State<Int>, openApps: () -> Unit, openLog: () -> Unit, open
         }
     ) { pad ->
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding() + 4.dp, bottom = pad.calculateBottomPadding() + 16.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = pad.calculateTopPadding() + 4.dp, bottom = pad.calculateBottomPadding() + 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item { StatusCard(h, openShizuku) }
             if (!h.screenOn || !h.translatorReady || !h.notifOk) item { SetupCard(h) { scope.launch { h = withContext(Dispatchers.IO) { readHealth(c) } } } }
             if (h.checked > 0) item { ProgressCard(h, openApps) }
             item { ActivityCard(h.lastLog, openLog) }
-            item { BehaviourCard(prefs, h) }
-            item { MoreCard(h, openShizuku) }
+            item { OptionsCard(prefs, h, openShizuku) }
             item {
-                Text("Made by Purpledrops from heaven", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(
+                    "Made by Purpledrops from heaven",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }
@@ -263,8 +263,8 @@ fun HomeScreen(tick: State<Int>, openApps: () -> Unit, openLog: () -> Unit, open
 
 @Composable
 private fun CardBox(content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), content = content)
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(18.dp), content = content)
     }
 }
 
@@ -277,7 +277,7 @@ private fun CardTitle(text: String) {
 private fun Pill(text: String, good: Boolean) {
     val col = if (good) goodColor() else warnColor()
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(col.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier.clip(RoundedCornerShape(50)).background(col.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(if (good) Icons.Filled.CheckCircle else Icons.Filled.Info, contentDescription = null, tint = col, modifier = Modifier.size(14.dp))
@@ -291,22 +291,17 @@ private fun StatusCard(h: Health, openShizuku: () -> Unit) {
     val ready = h.screenOn && h.translatorReady
     CardBox {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (ready) Icons.Filled.CheckCircle else Icons.Filled.Warning, contentDescription = null,
-                tint = if (ready) goodColor() else warnColor(), modifier = Modifier.size(28.dp))
+            Icon(
+                if (ready) Icons.Filled.CheckCircle else Icons.Filled.Warning, contentDescription = null,
+                tint = if (ready) goodColor() else warnColor(), modifier = Modifier.size(26.dp)
+            )
             Spacer(Modifier.width(12.dp))
-            Text(if (ready) "On and working" else "A few steps left", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Column(Modifier.weight(1f)) {
+                Text(if (ready) "On and working" else "A few steps left", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Pill(if (h.fullPower) "Full power" else "Screen mode", h.fullPower || ready)
+            }
         }
-        Spacer(Modifier.height(10.dp))
-        Pill(if (h.fullPower) "Full power: Shizuku connected" else "Screen mode: works without Shizuku", h.fullPower)
-        Spacer(Modifier.height(10.dp))
-        Text(
-            when {
-                !ready -> "Finish the steps below, then tap Make everything English."
-                h.fullPower -> "Apps are switched to English where they can be. Any Chinese left on screen, even inside pictures, is covered with English made on your phone."
-                else -> "Chinese on screen, even inside pictures, is covered with English made on your phone. Add Shizuku power to switch apps to English for real."
-            },
-            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
         if (!h.fullPower) {
             Spacer(Modifier.height(4.dp))
             TextButton(onClick = openShizuku, modifier = Modifier.heightIn(min = 48.dp)) { Text("Add Shizuku power") }
@@ -323,8 +318,8 @@ private fun SetupCard(h: Health, onChanged: () -> Unit) {
         Spacer(Modifier.height(4.dp))
         if (!h.screenOn) SetupRow(
             "Turn on screen translation",
-            if (h.canSelfEnable) "Covers any Chinese still showing with English."
-            else "In the next screen, open Englishify and turn it on. If it's greyed out: App info > ⋮ menu > Allow restricted settings, then try again.",
+            if (h.canSelfEnable) null
+            else "If the switch is greyed out: App info > ⋮ > Allow restricted settings.",
             "Turn on"
         ) {
             scope.launch {
@@ -334,8 +329,8 @@ private fun SetupCard(h: Health, onChanged: () -> Unit) {
             }
         } else DoneRow("Screen translation is on")
         if (!h.translatorReady) SetupRow(
-            "Download the offline translator",
-            if (h.translatorBusy) "Downloading about 30 MB. You can leave this screen." else "About 30 MB, once. After that, translation works without internet.",
+            "Download translator",
+            if (h.translatorBusy) "Downloading…" else "About 30 MB, once.",
             if (h.translatorBusy) null else "Download"
         ) {
             Tr.download { ok, _ ->
@@ -343,7 +338,7 @@ private fun SetupCard(h: Health, onChanged: () -> Unit) {
                 onChanged()
             }
         } else DoneRow("Offline translator ready")
-        if (!h.notifOk && Build.VERSION.SDK_INT >= 33) SetupRow("Allow a quiet notification", "Android needs one silent notification to keep Englishify running.", "Allow") {
+        if (!h.notifOk && Build.VERSION.SDK_INT >= 33) SetupRow("Allow quiet notification", "Needed to keep Englishify running.", "Allow") {
             scope.launch {
                 withContext(Dispatchers.IO) { Sh.run("pm grant " + c.packageName + " android.permission.POST_NOTIFICATIONS") }
                 if (!Sh.ready()) c.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName))
@@ -354,13 +349,13 @@ private fun SetupCard(h: Health, onChanged: () -> Unit) {
 }
 
 @Composable
-private fun SetupRow(title: String, body: String, action: String?, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun SetupRow(title: String, body: String?, action: String?, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(warnColor()))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (action != null) {
             Spacer(Modifier.width(8.dp))
@@ -388,8 +383,8 @@ private fun ProgressCard(h: Health, openApps: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 CardTitle("Your apps")
                 Text(
-                    if (h.checked < h.total) "Checked " + h.checked + " of " + h.total + ". This runs slowly in the background."
-                    else "All " + h.total + " apps checked.",
+                    if (h.checked < h.total) h.checked.toString() + " of " + h.total + " checked"
+                    else "All " + h.total + " checked",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -397,22 +392,27 @@ private fun ProgressCard(h: Health, openApps: () -> Unit) {
         }
         if (h.checked < h.total) {
             Spacer(Modifier.height(12.dp))
-            LinearProgressIndicator(progress = { if (h.total == 0) 0f else h.checked / h.total.toFloat() }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)))
+            LinearProgressIndicator(
+                progress = { if (h.total == 0) 0f else h.checked / h.total.toFloat() },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+            )
         }
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            Stat("In English", done, Modifier.weight(1f))
-            Stat("Covered on screen", screen, Modifier.weight(1f))
-            Stat("Fixable on a computer", computer, Modifier.weight(1f))
+            Stat("English", done, Modifier.weight(1f))
+            Stat("Covered", screen, Modifier.weight(1f))
+            Stat("Computer", computer, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
 private fun Stat(label: String, n: Int, m: Modifier) {
-    Column(m.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.background).padding(12.dp)) {
-        Text(n.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+    Column(
+        m.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.background).padding(horizontal = 12.dp, vertical = 12.dp)
+    ) {
+        Text(n.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Clip)
     }
 }
 
@@ -424,10 +424,10 @@ private fun ActivityCard(last: LogStore.Entry?, openLog: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 CardTitle("Activity")
                 Text(
-                    if (last == null) "Nothing yet. Each change Englishify makes will be listed here."
-                    else "Latest: " + LogStore.title(last.action) + " · " + last.app + " · " + timeText(c, last.ts),
+                    if (last == null) "No activity yet"
+                    else LogStore.title(last.action) + " · " + last.app + " · " + timeText(c, last.ts),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Open activity")
@@ -436,7 +436,8 @@ private fun ActivityCard(last: LogStore.Entry?, openLog: () -> Unit) {
 }
 
 @Composable
-private fun BehaviourCard(prefs: Prefs, h: Health) {
+private fun OptionsCard(prefs: Prefs, h: Health, openShizuku: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
     var auto by remember { mutableStateOf(prefs.autoEnglish) }
     var live by remember { mutableStateOf(prefs.liveLayer) }
     var ocr by remember { mutableStateOf(prefs.imageOcr) }
@@ -444,68 +445,42 @@ private fun BehaviourCard(prefs: Prefs, h: Health) {
     var quiet by remember { mutableStateOf(prefs.quietAssistant) }
     var speakAll by remember { mutableStateOf(prefs.speakAll) }
     val c = LocalContext.current
-    CardBox {
-        CardTitle("What Englishify does")
-        Spacer(Modifier.height(4.dp))
-        ToggleRow("Switch apps to English", if (h.fullPower) "Asks every app, including new ones, to use its English text." else "Needs Shizuku power. Until then, apps are covered on screen.", auto, enabled = h.fullPower) {
-            auto = it; prefs.autoEnglish = it; if (it) EnglishService.start(c, EnglishService.ACTION_RESCAN)
-        }
-        ToggleRow("Cover leftover Chinese", "Places English over any Chinese still on screen, in every app and menu.", live) {
-            live = it; prefs.liveLayer = it; LiveTranslateService.instance?.refresh()
-        }
-        AnimatedVisibility(live) {
-            ToggleRow("Include pictures and videos", "Reads Chinese inside images, graphics and subtitles. Uses more battery.", ocr) {
-                ocr = it; prefs.imageOcr = it; LiveTranslateService.instance?.refresh()
-            }
-        }
-        ToggleRow("Read YOYO's answers aloud", if (h.voiceReady) "Speaks the assistant's replies in English." else "Needs an English voice. Install Speech Services by Google.", speak) {
-            speak = it; prefs.speakAssistant = it
-        }
-        AnimatedVisibility(speak) {
-            ToggleRow("Mute YOYO's own voice meanwhile", "Mutes media sound while the English reply is read.", quiet) { quiet = it; prefs.quietAssistant = it }
-        }
-        ToggleRow("Read all new English aloud", "For any app. Can be chatty.", speakAll) { speakAll = it; prefs.speakAll = it }
-    }
-}
-
-@Composable
-private fun ToggleRow(title: String, body: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(vertical = 10.dp).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.width(12.dp))
-        Switch(checked = checked && enabled, enabled = enabled, onCheckedChange = onChange, modifier = Modifier.semantics { contentDescription = title })
-    }
-}
-
-@Composable
-private fun MoreCard(h: Health, openShizuku: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val c = LocalContext.current
     val scope = rememberCoroutineScope()
     CardBox {
         Row(Modifier.fillMaxWidth().clickable { open = !open }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("More options", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = if (open) "Hide" else "Show")
+            Text("Options", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = if (open) "Hide options" else "Show options")
         }
         AnimatedVisibility(open) {
             Column {
-                TextButton(onClick = openShizuku) { Text("Shizuku power") }
+                ToggleRow("Switch apps to English", auto, enabled = h.fullPower) {
+                    auto = it; prefs.autoEnglish = it; if (it) EnglishService.start(c, EnglishService.ACTION_RESCAN)
+                }
+                ToggleRow("Cover leftover Chinese", live) {
+                    live = it; prefs.liveLayer = it; LiveTranslateService.instance?.refresh()
+                }
+                AnimatedVisibility(live) {
+                    ToggleRow("Pictures and videos", ocr) {
+                        ocr = it; prefs.imageOcr = it; LiveTranslateService.instance?.refresh()
+                    }
+                }
+                ToggleRow("Read YOYO aloud", speak) { speak = it; prefs.speakAssistant = it }
+                AnimatedVisibility(speak) {
+                    ToggleRow("Mute YOYO meanwhile", quiet) { quiet = it; prefs.quietAssistant = it }
+                }
+                ToggleRow("Read all new English", speakAll) { speakAll = it; prefs.speakAll = it }
+                Spacer(Modifier.height(4.dp))
+                TextButton(onClick = openShizuku, modifier = Modifier.heightIn(min = 48.dp)) { Text("Shizuku power") }
                 TextButton(onClick = {
                     try { c.startActivity(Intent("com.android.settings.TTS_SETTINGS")) } catch (_: Exception) {
                         Toast.makeText(c, "Voice settings aren't available on this phone.", Toast.LENGTH_LONG).show()
                     }
-                }) { Text("Open voice settings") }
+                }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Voice settings") }
                 if (!h.voiceReady) TextButton(onClick = {
                     try { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + Setup.GOOGLE_TTS))) }
                     catch (_: Exception) { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + Setup.GOOGLE_TTS))) }
-                }) { Text("Get an English voice") }
-                TextButton(onClick = { EnglishService.start(c, EnglishService.ACTION_ALL) }) { Text("Check all apps again") }
+                }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Get an English voice") }
+                TextButton(onClick = { EnglishService.start(c, EnglishService.ACTION_ALL) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Check all apps again") }
                 if (h.fullPower) TextButton(onClick = {
                     scope.launch {
                         val n = withContext(Dispatchers.IO) {
@@ -513,15 +488,26 @@ private fun MoreCard(h: Health, openShizuku: () -> Unit) {
                         }
                         Toast.makeText(c, if (n > 0) "Apps now follow the phone language again." else "Couldn't undo. Is Shizuku running?", Toast.LENGTH_LONG).show()
                     }
-                }) { Text("Undo app language changes", color = MaterialTheme.colorScheme.error) }
-                Spacer(Modifier.height(8.dp))
+                }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Undo app language changes", color = MaterialTheme.colorScheme.error) }
                 Text(
-                    "Files for the computer step are saved in Android/data/" + c.packageName + "/files/export. " +
-                        "Translations stay on this phone. Saved translations: " + Tr.cacheSize() + ". Version " + versionName(c) + ".",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    "Version " + versionName(c) + " · translations stay on this phone",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp)
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(vertical = 6.dp).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked && enabled, enabled = enabled, onCheckedChange = onChange, modifier = Modifier.semantics { contentDescription = title })
     }
 }
 
@@ -555,14 +541,14 @@ fun ShizukuScreen(tick: State<Int>, onBack: () -> Unit) {
                 }
                 Button(
                     onClick = action,
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 56.dp),
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 56.dp),
                     shape = RoundedCornerShape(18.dp)
                 ) { Text(label, style = MaterialTheme.typography.titleMedium) }
             }
         }
     ) { pad ->
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding() + 4.dp, bottom = pad.calculateBottomPadding() + 16.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = pad.calculateTopPadding() + 4.dp, bottom = pad.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -571,22 +557,19 @@ fun ShizukuScreen(tick: State<Int>, onBack: () -> Unit) {
                     Spacer(Modifier.height(12.dp))
                     Text("Optional extra power", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Englishify already covers Chinese on screen without it. With Shizuku it can also switch the phone and each app to their real English text, turn on English text packages, and keep itself running after restarts.",
-                        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text("Switches apps to their real English text.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             item {
                 CardBox {
                     CardTitle("Steps")
                     Spacer(Modifier.height(4.dp))
-                    StepRow(1, "Install Shizuku", st != S.NOT_INSTALLED, "Free app from shizuku.rikka.app.")
+                    StepRow(1, "Install Shizuku", st != S.NOT_INSTALLED, "Free from shizuku.rikka.app.")
                     StepRow(2, "Start Shizuku", st !in setOf(S.NOT_INSTALLED, S.NOT_RUNNING, S.TOO_OLD),
-                        if (st == S.TOO_OLD) "This Shizuku is too old. Update it, then start it." else "In Shizuku, tap Start via Wireless debugging. Needed again after each restart.")
+                        if (st == S.TOO_OLD) "Update Shizuku, then start it." else "Start via Wireless debugging. Needed after each restart.")
                     StepRow(3, "Allow Englishify", st == S.READY, when (st) {
-                        S.DENIED -> "You chose Deny before. Open Shizuku, find Englishify in its app list and allow it."
-                        else -> "Tap Enable Shizuku power below, then Allow all the time. Englishify then shows in Shizuku's app list."
+                        S.DENIED -> "Open Shizuku and allow Englishify."
+                        else -> "Tap Enable, then Allow all the time."
                     })
                 }
             }
@@ -667,7 +650,7 @@ fun LogScreen(onBack: () -> Unit) {
     ) { pad ->
         if (shown == null) {
             Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) { CircularProgressIndicator(); Spacer(Modifier.height(12.dp)); Text("Loading activity…") }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) { CircularProgressIndicator(); Spacer(Modifier.height(12.dp)); Text("Loading…") }
             }
             return@Scaffold
         }
@@ -679,8 +662,7 @@ fun LogScreen(onBack: () -> Unit) {
             }
             if (shown.isEmpty()) item {
                 Text(
-                    if (entries!!.isEmpty()) "Nothing yet. When Englishify switches, covers or translates something, it's listed here with the time."
-                    else "Nothing in this group yet.",
+                    if (entries!!.isEmpty()) "Nothing yet." else "Nothing in this group yet.",
                     modifier = Modifier.padding(24.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -772,7 +754,7 @@ fun AppsScreen(onBack: () -> Unit) {
     }) { pad ->
         when {
             shown == null -> Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) { CircularProgressIndicator(); Spacer(Modifier.height(12.dp)); Text("Loading your apps…") }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) { CircularProgressIndicator(); Spacer(Modifier.height(12.dp)); Text("Loading…") }
             }
             else -> LazyColumn(contentPadding = PaddingValues(top = pad.calculateTopPadding(), bottom = pad.calculateBottomPadding() + 16.dp)) {
                 item {
@@ -781,7 +763,7 @@ fun AppsScreen(onBack: () -> Unit) {
                     }
                 }
                 if (shown.isEmpty()) item {
-                    Text(if (query.isNotBlank()) "No apps match \"" + query + "\"." else "Nothing here. Every app in this group is already in English.",
+                    Text(if (query.isNotBlank()) "No apps match \"" + query + "\"." else "Nothing here.",
                         modifier = Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 items(shown, key = { it.pkg }) { r -> AppRow(r, prefs) }
@@ -798,7 +780,7 @@ private fun AppRow(r: AppItem, prefs: Prefs) {
     val icon by produceState<ImageBitmap?>(null, r.pkg) {
         value = withContext(Dispatchers.IO) { try { c.packageManager.getApplicationIcon(r.pkg).toBitmap(96, 96).asImageBitmap() } catch (_: Exception) { null } }
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))) { icon?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize()) } }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
