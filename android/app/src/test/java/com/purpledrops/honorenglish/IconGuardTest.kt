@@ -112,6 +112,23 @@ class IconGuardTest {
     }
 
     @Test
+    fun largeImageViewBannerIsNotTreatedAsAnIcon() {
+        val bannerView = NodeHint(
+            className = "android.widget.ImageView",
+            text = null,
+            contentDescription = "限时优惠立即领取",
+            viewId = "com.example.shop:id/promo_banner",
+            clickable = true,
+            childCount = 0,
+            bounds = Box(24, 280, 1056, 620),
+            pkg = "com.example.shop",
+        )
+        assertFalse(IconGuard.isIconNode(bannerView))
+        val hit = OcrHit("限时优惠立即领取", Box(48, 360, 980, 430), 0.91f)
+        assertTrue(IconGuard.keepOcr(hit, launcher = false, iconBoxes = emptyList()))
+    }
+
+    @Test
     fun lowConfidenceAndTinyOcrAreDropped() {
         assertFalse(IconGuard.keepOcr(OcrHit("设置", Box(10, 10, 80, 40), 0.2f), false, emptyList()))
         assertFalse(IconGuard.keepOcr(OcrHit("设置", Box(10, 10, 14, 14), 0.9f), false, emptyList()))

@@ -58,7 +58,6 @@ object IconGuard {
         "com.vivo.launcher",
         "com.sec.android.app.launcher",
         "com.hihonor.hiboard",
-        "com.huawei.android.launcher",
     )
 
     fun hasHan(s: CharSequence?): Boolean {
@@ -77,13 +76,19 @@ object IconGuard {
         return p.contains("launcher") || p.endsWith(".home") || p.contains("hiboard")
     }
 
-    fun isIconClass(className: String): Boolean {
+    fun isNamedIconClass(className: String): Boolean {
         val c = className.lowercase()
-        return c.contains("imageview") || c.contains("imagebutton") ||
-            c.contains("bubbletextview") || c.contains("appicon") ||
+        return c.contains("bubbletextview") || c.contains("appicon") ||
             c.contains("shortcuticon") || c.contains("iconview") ||
             c.contains("launchericon") || c.contains("foldericon")
     }
+
+    fun isImageClass(className: String): Boolean {
+        val c = className.lowercase()
+        return c.contains("imageview") || c.contains("imagebutton")
+    }
+
+    fun isIconClass(className: String): Boolean = isNamedIconClass(className) || isImageClass(className)
 
     fun looksLikeIconBox(box: Box): Boolean {
         if (box.width < 24 || box.height < 24) return false
@@ -92,9 +97,13 @@ object IconGuard {
     }
 
     fun isIconNode(n: NodeHint): Boolean {
-        if (isIconClass(n.className)) return true
+        if (isNamedIconClass(n.className)) return true
+        // Photos and banners are often ImageViews. Only treat compact square images as icons.
+        if (isImageClass(n.className) && looksLikeIconBox(n.bounds)) return true
         val id = n.viewId.orEmpty().lowercase()
-        if (id.contains("icon") && !id.contains("text") && !id.contains("label") && !id.contains("title")) return true
+        if (id.contains("icon") && !id.contains("text") && !id.contains("label") && !id.contains("title") &&
+            looksLikeIconBox(n.bounds)
+        ) return true
         val launcher = isLauncherPackage(n.pkg)
         if (launcher && looksLikeIconBox(n.bounds) && (n.clickable || n.childCount == 0)) return true
         if (launcher && n.className.contains("Text", ignoreCase = true) && looksLikeIconBox(n.bounds)) return true

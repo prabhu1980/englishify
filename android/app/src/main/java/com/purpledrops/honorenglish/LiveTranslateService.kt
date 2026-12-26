@@ -291,8 +291,8 @@ class LiveTranslateService : AccessibilityService() {
             (tv.background as GradientDrawable).apply { setColor(bgc); cornerRadius = radius }
             tv.setTextColor(fgc)
             tv.text = Tr.cached(it.zh) ?: "…"
-            val sp = (it.rect.height() / d * 0.58f).coerceIn(10f, 18f)
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+            val maxSp = (it.rect.height() / d * 0.62f).coerceIn(10f, 18f).toInt().coerceAtLeast(10)
+            tv.setAutoSizeTextTypeUniformWithConfiguration(6, maxSp, 1, TypedValue.COMPLEX_UNIT_SP)
             val lp = tv.layoutParams as FrameLayout.LayoutParams
             lp.width = it.rect.width(); lp.height = it.rect.height()
             lp.leftMargin = it.rect.left - loc[0]; lp.topMargin = it.rect.top - loc[1]
